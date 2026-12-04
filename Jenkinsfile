@@ -1,7 +1,5 @@
 pipeline {
-  // Placeholder: the control repo is building the Go agents. Replace 'go' with
-  // the final Go agent label once it exists.
-  agent { label 'go' }
+  agent none
 
   options {
     disableConcurrentBuilds()
@@ -18,21 +16,28 @@ pipeline {
       }
     }
 
-    stage('test') {
-      steps {
-        withChecks('test') {
-          sh './scripts/tests/shell_parse'
-          sh './scripts/tests/manifest_check'
-          sh './scripts/tests/yaml_parse'
-          sh './scripts/tests/go_test'
+    stage('verify') {
+      parallel {
+        stage('go') {
+          agent { label 'go' }
+          steps {
+            withChecks('go') {
+              sh './scripts/tests/shell_parse'
+              sh './scripts/tests/go_test'
+            }
+          }
+        }
+
+        stage('yaml') {
+          agent { label 'uv' }
+          steps {
+            withChecks('yaml') {
+              sh './scripts/tests/manifest_check'
+              sh './scripts/tests/yaml_parse'
+            }
+          }
         }
       }
-    }
-  }
-
-  post {
-    always {
-      cleanWs()
     }
   }
 }
