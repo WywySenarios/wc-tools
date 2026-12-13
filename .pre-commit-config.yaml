@@ -1,9 +1,9 @@
 repos:
   - repo: local
     hooks:
-      - id: shell-parse
-        name: shell_parse
-        entry: ./scripts/tests/shell_parse
+      - id: build-tools-parse
+        name: bash -n build-tools.sh
+        entry: bash -n build-tools.sh
         language: system
         pass_filenames: false
       - id: manifest-check

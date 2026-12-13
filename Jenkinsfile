@@ -22,7 +22,7 @@ pipeline {
           agent { label 'go' }
           steps {
             withChecks('go') {
-              sh './scripts/tests/shell_parse'
+              sh 'bash -n build-tools.sh'
               sh './scripts/tests/go_test'
             }
           }
