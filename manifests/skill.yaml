@@ -1,5 +1,6 @@
 name: skill
 path: /home/wc/tools/skill
+description: List available Agent Skills or load one skill's instructions from $XDG_CONFIG_HOME/wc/skills.
 argv_schema:
   type: object
   properties:

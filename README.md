@@ -13,7 +13,7 @@ the tool tree into the pod image at `/home/wc/tools/` (decision 112).
 | `write`   | Create or overwrite a file, then run configured formatters              |
 | `edit`    | Exact search/replace edit, then run configured formatters               |
 | `bash`    | Execute a shell command, surfacing exit code                            |
-| `skill`   | Resolve skills from `$XDG_CONFIG_HOME/skills`                           |
+| `skill`   | Resolve skills from `$XDG_CONFIG_HOME/wc/skills`                        |
 | `compact` | Mark older session messages dead via the harness `POST /set-active`     |
 
 ## Deployment
