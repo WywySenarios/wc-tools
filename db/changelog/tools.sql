@@ -79,3 +79,91 @@ GRANT EXECUTE ON FUNCTION wc_tools.record_input(BIGINT, TEXT, JSONB) TO wc_app;
 --rollback REVOKE EXECUTE ON FUNCTION wc_tools.record_input(BIGINT, TEXT, JSONB) FROM wc_app;
 --rollback REVOKE USAGE ON SCHEMA wc_tools FROM wc_app;
 --rollback REVOKE SELECT, INSERT, UPDATE, DELETE ON tool_input, tool_input_bash FROM wc_app;
+
+--changeset wc_tools_migrator:tool-input-write-1
+CREATE TABLE tool_input_write (
+    tool_input_id BIGINT PRIMARY KEY,
+    tool          TEXT NOT NULL DEFAULT 'write' CHECK (tool = 'write'),
+    file          TEXT NOT NULL CHECK (file <> ''),
+    content       TEXT NOT NULL,
+    CONSTRAINT tool_input_write_parent_fk FOREIGN KEY (tool_input_id, tool)
+        REFERENCES tool_input (id, tool) ON DELETE CASCADE
+);
+
+--changeset wc_tools_migrator:tool-input-edit-1
+CREATE TABLE tool_input_edit (
+    tool_input_id BIGINT PRIMARY KEY,
+    tool          TEXT NOT NULL DEFAULT 'edit' CHECK (tool = 'edit'),
+    file          TEXT NOT NULL CHECK (file <> ''),
+    old_string    TEXT NOT NULL,
+    new_string    TEXT NOT NULL,
+    replace_all   BOOLEAN NOT NULL,
+    CONSTRAINT tool_input_edit_parent_fk FOREIGN KEY (tool_input_id, tool)
+        REFERENCES tool_input (id, tool) ON DELETE CASCADE
+);
+
+--changeset wc_tools_migrator:tool-input-migrate-2 splitStatements:false
+CREATE OR REPLACE FUNCTION wc_tools.record_input(
+    call_event_id BIGINT,
+    tool TEXT,
+    payload JSONB
+) RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+    input_id BIGINT;
+BEGIN
+    INSERT INTO tool_input (call_event_id, tool, schema_version)
+    VALUES (
+        call_event_id,
+        tool,
+        COALESCE((payload->>'schema_version')::integer, 1)
+    )
+    RETURNING id INTO input_id;
+
+    CASE tool
+        WHEN 'bash' THEN
+            INSERT INTO tool_input_bash
+                (tool_input_id, tool, command, timeout_s, workdir)
+            VALUES (
+                input_id,
+                tool,
+                payload->>'command',
+                COALESCE((payload->>'timeout_s')::numeric,
+                         (payload->>'timeout')::numeric,
+                         60),
+                COALESCE(payload->>'workdir', '')
+            );
+        WHEN 'write' THEN
+            INSERT INTO tool_input_write
+                (tool_input_id, tool, file, content)
+            VALUES (
+                input_id,
+                tool,
+                payload->>'file',
+                payload->>'content'
+            );
+        WHEN 'edit' THEN
+            INSERT INTO tool_input_edit
+                (tool_input_id, tool, file, old_string, new_string, replace_all)
+            VALUES (
+                input_id,
+                tool,
+                payload->>'file',
+                payload->>'oldString',
+                payload->>'newString',
+                COALESCE((payload->>'replaceAll')::boolean, false)
+            );
+        ELSE
+            RAISE EXCEPTION 'no tool_input detail table for %', tool;
+    END CASE;
+
+    RETURN input_id;
+END;
+$$;
+
+--changeset wc_tools_migrator:grants-tools-2
+GRANT SELECT, INSERT, UPDATE, DELETE ON tool_input_write, tool_input_edit TO wc_app;
+--rollback REVOKE SELECT, INSERT, UPDATE, DELETE ON tool_input_write, tool_input_edit FROM wc_app;

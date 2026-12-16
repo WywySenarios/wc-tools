@@ -1,5 +1,6 @@
 name: write
 path: /home/wc/tools/write
+description: Write full file content atomically, optionally running the matched formatter.
 argv_schema:
   type: object
   properties:

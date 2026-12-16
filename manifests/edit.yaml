@@ -1,5 +1,6 @@
 name: edit
 path: /home/wc/tools/edit
+description: Replace literal text in an existing file atomically, optionally running the matched formatter.
 argv_schema:
   type: object
   properties:

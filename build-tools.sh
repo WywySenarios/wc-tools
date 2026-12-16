@@ -31,3 +31,5 @@ for tool_dir in src/*/; do
 	}
 	install -m 0644 "$manifest" "$DEST/$manifest"
 done
+
+sh scripts/install-formatters.sh "$DEST"
