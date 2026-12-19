@@ -47,7 +47,7 @@ type search struct {
 	truncated  bool
 }
 
-func run(args []string, stdin io.Reader, stdout, stderr io.Writer, cwd, _ string) int {
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer, cwd string) int {
 	var in input
 	if err := shared.ReadArgs(args, stdin, &in); err != nil {
 		return cli.Fail(stderr, toolName, cli.ExitUsage, err)

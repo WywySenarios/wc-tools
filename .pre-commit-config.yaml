@@ -1,11 +1,6 @@
 repos:
   - repo: local
     hooks:
-      - id: build-tools-parse
-        name: bash -n build-tools.sh
-        entry: bash -n build-tools.sh
-        language: system
-        pass_filenames: false
       - id: manifest-check
         name: manifest_check
         entry: ./scripts/tests/manifest_check

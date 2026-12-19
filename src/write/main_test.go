@@ -35,9 +35,9 @@ func jsonPayload(t *testing.T, value any) string {
 	return string(data)
 }
 
-func runWrite(args []string, cwd, binDir string) (int, string, string) {
+func runWrite(args []string, cwd string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := run(args, strings.NewReader(""), &stdout, &stderr, cwd, binDir)
+	code := run(args, strings.NewReader(""), &stdout, &stderr, cwd)
 	return code, stdout.String(), stderr.String()
 }
 
@@ -99,7 +99,6 @@ func TestWriteCreatesNewFilePreservesModeAndRequiresParent(t *testing.T) {
 
 	writeFormattersConfig(t, emptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	exDir := filepath.Join(cwd, "ex")
 	if err := os.MkdirAll(exDir, 0o755); err != nil {
 		t.Fatalf("mkdir ex dir: %v", err)
@@ -108,7 +107,7 @@ func TestWriteCreatesNewFilePreservesModeAndRequiresParent(t *testing.T) {
 	code, stdout, stderr := runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "ex/new.txt",
 		"content": "ex-body\n",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -127,7 +126,7 @@ func TestWriteCreatesNewFilePreservesModeAndRequiresParent(t *testing.T) {
 	code, stdout, stderr = runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "ex/mode.txt",
 		"content": "ex-mode\n",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("overwrite exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -144,7 +143,7 @@ func TestWriteCreatesNewFilePreservesModeAndRequiresParent(t *testing.T) {
 	code, stdout, stderr = runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "ex-missing/new.txt",
 		"content": "ex-body\n",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 1 {
 		t.Fatalf("missing parent exit = %d, want 1 (stderr = %q)", code, stderr)
 	}
@@ -173,11 +172,13 @@ formatters:
       - "-w"
 `)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	exDir := filepath.Join(cwd, "ex-dir")
 	if err := os.MkdirAll(exDir, 0o755); err != nil {
 		t.Fatalf("mkdir ex-dir: %v", err)
 	}
+
+	binDir := t.TempDir()
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	argsFile := filepath.Join(t.TempDir(), "args")
 	pwdFile := filepath.Join(t.TempDir(), "pwd")
@@ -185,12 +186,12 @@ formatters:
 		"printf '%s\\n' \"$@\" > '" + argsFile + "'\n" +
 		"printf '%s\\n' \"$PWD\" > '" + pwdFile + "'\n" +
 		"printf '%s' 'ex-formatted' > \"$2\"\n"
-	writeExecutable(t, filepath.Join(binDir, "formatters", "bin", "exfmt"), script)
+	writeExecutable(t, filepath.Join(binDir, "exfmt"), script)
 
 	code, stdout, stderr := runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "ex-dir/ex.go",
 		"content": "ex-raw",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -233,7 +234,7 @@ formatters:
 	code, stdout, stderr = runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "notes.txt",
 		"content": "notes-raw",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("unmatched exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -262,18 +263,19 @@ formatters:
       - exfail
 `)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	exDir := filepath.Join(cwd, "ex-dir")
 	if err := os.MkdirAll(exDir, 0o755); err != nil {
 		t.Fatalf("mkdir ex-dir: %v", err)
 	}
+	binDir := t.TempDir()
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	script := "#!/bin/sh\nprintf '%s\\n' 'ex-failure' >&2\nexit 2\n"
-	writeExecutable(t, filepath.Join(binDir, "formatters", "bin", "exfail"), script)
+	writeExecutable(t, filepath.Join(binDir, "exfail"), script)
 
 	code, stdout, stderr := runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "ex-dir/fail.go",
 		"content": "ex-raw",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 1 {
 		t.Fatalf("exit = %d, want 1 (stderr = %q)", code, stderr)
 	}
@@ -299,17 +301,18 @@ formatters:
       - exslow
 `)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	exDir := filepath.Join(cwd, "ex-dir")
 	if err := os.MkdirAll(exDir, 0o755); err != nil {
 		t.Fatalf("mkdir ex-dir: %v", err)
 	}
-	writeExecutable(t, filepath.Join(binDir, "formatters", "bin", "exslow"), "#!/bin/sh\nsleep 30\n")
+	binDir := t.TempDir()
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	writeExecutable(t, filepath.Join(binDir, "exslow"), "#!/bin/sh\nsleep 30\n")
 
 	code, stdout, stderr := runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "ex-dir/slow.go",
 		"content": "ex-raw",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 124 {
 		t.Fatalf("exit = %d, want 124 (stderr = %q)", code, stderr)
 	}
@@ -328,7 +331,6 @@ func TestWriteRejectsInvalidArgs(t *testing.T) {
 
 	writeFormattersConfig(t, emptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	exDir := filepath.Join(cwd, "ex")
 	if err := os.MkdirAll(exDir, 0o755); err != nil {
 		t.Fatalf("mkdir ex dir: %v", err)
@@ -360,7 +362,7 @@ func TestWriteRejectsInvalidArgs(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			code, stdout, stderr := runWrite(tc.args, cwd, binDir)
+			code, stdout, stderr := runWrite(tc.args, cwd)
 			if code != 2 {
 				t.Fatalf("exit = %d, want 2 (stderr = %q)", code, stderr)
 			}
@@ -398,7 +400,6 @@ func TestWriteAcceptsEmptyContent(t *testing.T) {
 
 	writeFormattersConfig(t, emptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	exDir := filepath.Join(cwd, "ex")
 	if err := os.MkdirAll(exDir, 0o755); err != nil {
 		t.Fatalf("mkdir ex dir: %v", err)
@@ -407,7 +408,7 @@ func TestWriteAcceptsEmptyContent(t *testing.T) {
 	code, stdout, stderr := runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "ex/empty.txt",
 		"content": "",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("empty content exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -424,14 +425,13 @@ func TestWriteAcceptsUncheckedPaths(t *testing.T) {
 
 	writeFormattersConfig(t, emptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 
 	absDir := t.TempDir()
 	absTarget := filepath.Join(absDir, "abs.txt")
 	code, _, stderr := runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    absTarget,
 		"content": "abs-raw",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("absolute path exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -445,7 +445,7 @@ func TestWriteAcceptsUncheckedPaths(t *testing.T) {
 	code, _, stderr = runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    "../outside.txt",
 		"content": "outside-raw",
-	})}, nested, binDir)
+	})}, nested)
 	if code != 0 {
 		t.Fatalf("parent-escaping path exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -458,7 +458,6 @@ func TestWriteAcceptsUncleanAbsolutePath(t *testing.T) {
 
 	writeFormattersConfig(t, emptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(cwd, "ex-dir"), 0o755); err != nil {
 		t.Fatalf("mkdir ex-dir: %v", err)
 	}
@@ -467,7 +466,7 @@ func TestWriteAcceptsUncleanAbsolutePath(t *testing.T) {
 	code, _, stderr := runWrite([]string{jsonPayload(t, map[string]any{
 		"file":    target,
 		"content": "ex-unclean",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("unclean absolute path exit = %d, want 0 (stderr = %q)", code, stderr)
 	}

@@ -144,7 +144,7 @@ func TestFormatterConfigPathUsesWCConfigDir(t *testing.T) {
 	}
 }
 
-func TestFormatterFormatRunsStagedCommandInProjectRoot(t *testing.T) {
+func TestFormatterFormatRunsCommandFromPathInProjectRoot(t *testing.T) {
 	binDir := t.TempDir()
 	outDir := t.TempDir()
 	argsFile := filepath.Join(outDir, "args")
@@ -156,14 +156,10 @@ func TestFormatterFormatRunsStagedCommandInProjectRoot(t *testing.T) {
 		"printf '%s\\n' \"$PWD\" > '" + pwdFile + "'\n" +
 		"printf '%s\\n' \"$PATH\" > '" + pathFile + "'\n" +
 		"exit 0\n"
-	fakefmt := filepath.Join(binDir, "formatters", "bin", "fakefmt")
+	fakefmt := filepath.Join(binDir, "fakefmt")
 	writeScript(t, fakefmt, script)
 
-	parentPath := "/usr/bin:/bin"
-	t.Setenv("PATH", parentPath)
-	if strings.Contains(parentPath, filepath.Join(binDir, "formatters", "bin")) {
-		t.Fatal("test setup: parent PATH contains staged formatter bin dir")
-	}
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+"/usr/bin:/bin")
 
 	projectRoot := t.TempDir()
 	relPath := "ex-dir/ex-file.go"
@@ -176,7 +172,7 @@ func TestFormatterFormatRunsStagedCommandInProjectRoot(t *testing.T) {
 		}},
 	}
 
-	rule, err := cfg.Format(context.Background(), projectRoot, relPath, binDir)
+	rule, err := cfg.Format(context.Background(), projectRoot, relPath)
 	if err != nil {
 		t.Fatalf("Format() error = %v", err)
 	}
@@ -202,17 +198,16 @@ func TestFormatterFormatRunsStagedCommandInProjectRoot(t *testing.T) {
 
 	recordedPath := strings.TrimSpace(readAll(t, pathFile))
 	firstPath := strings.Split(recordedPath, string(os.PathListSeparator))[0]
-	wantBin := filepath.Join(binDir, "formatters", "bin")
-	if firstPath != wantBin {
-		t.Errorf("first PATH element = %q, want %q", firstPath, wantBin)
+	if firstPath != binDir {
+		t.Errorf("first PATH element = %q, want %q", firstPath, binDir)
 	}
 }
 
 func TestFormatterFormatNonZeroExitReportsStderrWithoutTimeout(t *testing.T) {
 	binDir := t.TempDir()
 	script := "#!/bin/sh\nprintf '%s\\n' 'ex-failure' >&2\nexit 2\n"
-	writeScript(t, filepath.Join(binDir, "formatters", "bin", "fakefail"), script)
-	t.Setenv("PATH", "/usr/bin:/bin")
+	writeScript(t, filepath.Join(binDir, "fakefail"), script)
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+"/usr/bin:/bin")
 
 	cfg := Config{
 		TimeoutSeconds: 30,
@@ -223,7 +218,7 @@ func TestFormatterFormatNonZeroExitReportsStderrWithoutTimeout(t *testing.T) {
 		}},
 	}
 
-	_, err := cfg.Format(context.Background(), t.TempDir(), "file.go", binDir)
+	_, err := cfg.Format(context.Background(), t.TempDir(), "file.go")
 	if err == nil {
 		t.Fatal("Format() error = nil, want non-zero exit error")
 	}
@@ -244,8 +239,8 @@ func TestFormatterFormatTimeoutReportsTimeoutAndKillsChild(t *testing.T) {
 	script := "#!/bin/sh\n" +
 		"printf '%s\\n' \"$$\" > '" + pidFile + "'\n" +
 		"sleep 30\n"
-	writeScript(t, filepath.Join(binDir, "formatters", "bin", "fakeslow"), script)
-	t.Setenv("PATH", "/usr/bin:/bin")
+	writeScript(t, filepath.Join(binDir, "fakeslow"), script)
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+"/usr/bin:/bin")
 
 	cfg := Config{
 		TimeoutSeconds: 1,
@@ -257,7 +252,7 @@ func TestFormatterFormatTimeoutReportsTimeoutAndKillsChild(t *testing.T) {
 	}
 
 	start := time.Now()
-	_, err := cfg.Format(context.Background(), t.TempDir(), "file.go", binDir)
+	_, err := cfg.Format(context.Background(), t.TempDir(), "file.go")
 	elapsed := time.Since(start)
 	if err == nil {
 		t.Fatal("Format() error = nil, want timeout error")
@@ -292,7 +287,6 @@ func TestFormatterFormatTimeoutReportsTimeoutAndKillsChild(t *testing.T) {
 }
 
 func TestFormatterFormatMissingExecutableReturnsNonTimeoutError(t *testing.T) {
-	binDir := t.TempDir()
 	t.Setenv("PATH", "/usr/bin:/bin")
 
 	cfg := Config{
@@ -304,7 +298,7 @@ func TestFormatterFormatMissingExecutableReturnsNonTimeoutError(t *testing.T) {
 		}},
 	}
 
-	_, err := cfg.Format(context.Background(), t.TempDir(), "file.go", binDir)
+	_, err := cfg.Format(context.Background(), t.TempDir(), "file.go")
 	if err == nil {
 		t.Fatal("Format() error = nil, want missing executable error")
 	}

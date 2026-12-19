@@ -35,9 +35,9 @@ func editJSONPayload(t *testing.T, value any) string {
 	return string(data)
 }
 
-func runEdit(args []string, cwd, binDir string) (int, string, string) {
+func runEdit(args []string, cwd string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := run(args, strings.NewReader(""), &stdout, &stderr, cwd, binDir)
+	code := run(args, strings.NewReader(""), &stdout, &stderr, cwd)
 	return code, stdout.String(), stderr.String()
 }
 
@@ -112,7 +112,6 @@ func TestEditSingleReplacementPreservesModeAndCount(t *testing.T) {
 
 	editFormattersConfig(t, editEmptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	target := filepath.Join(cwd, "ex", "edit.txt")
 	editSeedFile(t, target, "alpha beta gamma\n", 0o600)
 
@@ -120,7 +119,7 @@ func TestEditSingleReplacementPreservesModeAndCount(t *testing.T) {
 		"file":      "ex/edit.txt",
 		"oldString": "beta",
 		"newString": "BETA",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -136,7 +135,7 @@ func TestEditSingleReplacementPreservesModeAndCount(t *testing.T) {
 		"file":      "ex/edit.txt",
 		"oldString": "middle one\nmiddle two",
 		"newString": "middle",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("multi-line exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -150,7 +149,7 @@ func TestEditSingleReplacementPreservesModeAndCount(t *testing.T) {
 		"file":      "ex/edit.txt",
 		"oldString": "middle\n",
 		"newString": "",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("empty replacement exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -167,7 +166,6 @@ func TestEditReplaceAllReportsOccurrenceCount(t *testing.T) {
 
 	editFormattersConfig(t, editEmptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	target := filepath.Join(cwd, "ex", "all.txt")
 	editSeedFile(t, target, "red red red\n", 0o600)
 
@@ -176,7 +174,7 @@ func TestEditReplaceAllReportsOccurrenceCount(t *testing.T) {
 		"oldString":  "red",
 		"newString":  "blue",
 		"replaceAll": true,
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -191,7 +189,7 @@ func TestEditReplaceAllReportsOccurrenceCount(t *testing.T) {
 		"oldString":  "blue blue",
 		"newString":  "green",
 		"replaceAll": true,
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("single-match replaceAll exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -208,7 +206,6 @@ func TestEditRejectsInvalidAndMissingTargets(t *testing.T) {
 
 	editFormattersConfig(t, editEmptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	checkPath := filepath.Join(cwd, "ex", "check.txt")
 	editSeedFile(t, checkPath, "zzz body\n", 0o640)
 
@@ -255,7 +252,7 @@ func TestEditRejectsInvalidAndMissingTargets(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			code, stdout, stderr := runEdit([]string{editJSONPayload(t, tc.payload)}, cwd, binDir)
+			code, stdout, stderr := runEdit([]string{editJSONPayload(t, tc.payload)}, cwd)
 			if code != 2 {
 				t.Fatalf("exit = %d, want 2 (stderr = %q)", code, stderr)
 			}
@@ -275,7 +272,7 @@ func TestEditRejectsInvalidAndMissingTargets(t *testing.T) {
 		"file":      "ex/missing.txt",
 		"oldString": "a",
 		"newString": "b",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 1 {
 		t.Fatalf("missing file exit = %d, want 1 (stderr = %q)", code, stderr)
 	}
@@ -306,7 +303,7 @@ func TestEditRejectsInvalidAndMissingTargets(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			code, stdout, stderr := runEdit(tc.args, cwd, binDir)
+			code, stdout, stderr := runEdit(tc.args, cwd)
 			if code != 2 {
 				t.Fatalf("exit = %d, want 2 (stderr = %q)", code, stderr)
 			}
@@ -328,14 +325,13 @@ func TestEditRejectsMissingNewString(t *testing.T) {
 
 	editFormattersConfig(t, editEmptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	target := filepath.Join(cwd, "ex", "missing-new-string.txt")
 	editSeedFile(t, target, "zzz body\n", 0o640)
 
 	code, stdout, stderr := runEdit([]string{editJSONPayload(t, map[string]any{
 		"file":      "ex/missing-new-string.txt",
 		"oldString": "zzz",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 2 {
 		t.Fatalf("exit = %d, want 2 (stderr = %q)", code, stderr)
 	}
@@ -362,21 +358,23 @@ formatters:
       - exfmt
 `)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	target := filepath.Join(cwd, "ex", "edit.txt")
 	editSeedFile(t, target, "alpha beta gamma\n", 0o600)
+
+	binDir := t.TempDir()
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	argsFile := filepath.Join(t.TempDir(), "args")
 	script := "#!/bin/sh\n" +
 		"printf '%s\\n' \"$@\" > '" + argsFile + "'\n" +
 		"printf '%s' 'ex-formatted' > \"$1\"\n"
-	editWriteExecutable(t, filepath.Join(binDir, "formatters", "bin", "exfmt"), script)
+	editWriteExecutable(t, filepath.Join(binDir, "exfmt"), script)
 
 	code, stdout, stderr := runEdit([]string{editJSONPayload(t, map[string]any{
 		"file":      "ex/edit.txt",
 		"oldString": "beta",
 		"newString": "BETA",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
@@ -409,17 +407,18 @@ formatters:
       - exfail
 `)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	target := filepath.Join(cwd, "ex", "edit.txt")
 	editSeedFile(t, target, "alpha beta gamma\n", 0o600)
+	binDir := t.TempDir()
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	script := "#!/bin/sh\nprintf '%s\\n' 'ex-failure' >&2\nexit 2\n"
-	editWriteExecutable(t, filepath.Join(binDir, "formatters", "bin", "exfail"), script)
+	editWriteExecutable(t, filepath.Join(binDir, "exfail"), script)
 
 	code, stdout, stderr := runEdit([]string{editJSONPayload(t, map[string]any{
 		"file":      "ex/edit.txt",
 		"oldString": "beta",
 		"newString": "BETA",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 1 {
 		t.Fatalf("exit = %d, want 1 (stderr = %q)", code, stderr)
 	}
@@ -445,16 +444,17 @@ formatters:
       - exslow
 `)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	target := filepath.Join(cwd, "ex", "edit.txt")
 	editSeedFile(t, target, "alpha beta gamma\n", 0o600)
-	editWriteExecutable(t, filepath.Join(binDir, "formatters", "bin", "exslow"), "#!/bin/sh\nsleep 30\n")
+	binDir := t.TempDir()
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	editWriteExecutable(t, filepath.Join(binDir, "exslow"), "#!/bin/sh\nsleep 30\n")
 
 	code, stdout, stderr := runEdit([]string{editJSONPayload(t, map[string]any{
 		"file":      "ex/edit.txt",
 		"oldString": "beta",
 		"newString": "BETA",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 124 {
 		t.Fatalf("exit = %d, want 124 (stderr = %q)", code, stderr)
 	}
@@ -473,7 +473,6 @@ func TestEditAcceptsUncleanAbsolutePath(t *testing.T) {
 
 	editFormattersConfig(t, editEmptyFormattersConfig)
 	cwd := t.TempDir()
-	binDir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(cwd, "ex-dir"), 0o755); err != nil {
 		t.Fatalf("mkdir ex-dir: %v", err)
 	}
@@ -485,7 +484,7 @@ func TestEditAcceptsUncleanAbsolutePath(t *testing.T) {
 		"file":      uncleanTarget,
 		"oldString": "beta",
 		"newString": "BETA",
-	})}, cwd, binDir)
+	})}, cwd)
 	if code != 0 {
 		t.Fatalf("unclean absolute path exit = %d, want 0 (stderr = %q)", code, stderr)
 	}

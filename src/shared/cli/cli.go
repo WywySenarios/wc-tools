@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/WywySenarios/wc-tools/shared/formatters"
@@ -19,16 +18,12 @@ const (
 	ExitTimedOut = 124
 )
 
-func Main(tool string, run func(args []string, stdin io.Reader, stdout, stderr io.Writer, cwd, binDir string) int) int {
+func Main(tool string, run func(args []string, stdin io.Reader, stdout, stderr io.Writer, cwd string) int) int {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return Fail(os.Stderr, tool, ExitFailure, err)
 	}
-	binDir := ""
-	if exe, err := os.Executable(); err == nil {
-		binDir = filepath.Dir(exe)
-	}
-	return run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, cwd, binDir)
+	return run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, cwd)
 }
 
 // Fail reports a tool-prefixed error line to stderr and returns code.

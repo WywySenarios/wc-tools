@@ -2,7 +2,7 @@
 
 WywyCode's tool monorepo: the 7 default tools, each a Go module producing static binaries
 that share the `wc-tools/shared` runtime lib, plus per-tool manifests. wc-tools is a git
-submodule of the wc meta repo; its deployment contract is `build-tools.sh`, which stages
+submodule of the wc meta repo; its deployment contract is its `Dockerfile`, which builds
 the tool tree into the pod image at `/home/wc/tools/` (decision 112).
 
 ## Tools
@@ -19,11 +19,13 @@ the tool tree into the pod image at `/home/wc/tools/` (decision 112).
 
 ## Deployment
 
-The wc Dockerfile's build stage runs `wc-tools/build-tools.sh <dest>` to stage the tool tree. It creates the following inside `/home/wc/tools`:
+`Dockerfile` builds the tool tree into a local `scratch` image (`wc-tools:dev`), with one build stage per tool:
 
-- `<dest>/<name>` executables
-- `<dest>/manifests/<name>.yaml`
+- `/tools/<name>` executables
+- `/tools/manifests/<name>.yaml`
 
 ```sh
-./build-tools.sh /home/wc/tools
+docker build -t wc-tools:dev .
 ```
+
+The wc meta repo's Makefile builds this image and copies `/tools` into `wc-harness:dev` at `/home/wc/tools`.

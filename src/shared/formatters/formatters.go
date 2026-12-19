@@ -85,7 +85,7 @@ func (c *Config) RuleFor(base string) (*Rule, error) {
 	return nil, nil
 }
 
-func (c *Config) Format(ctx context.Context, cwd, relPath, binDir string) (*Rule, error) {
+func (c *Config) Format(ctx context.Context, cwd, relPath string) (*Rule, error) {
 	rule, err := c.RuleFor(filepath.Base(relPath))
 	if err != nil {
 		return nil, err
@@ -94,19 +94,15 @@ func (c *Config) Format(ctx context.Context, cwd, relPath, binDir string) (*Rule
 		return nil, nil
 	}
 
-	stagedBinDir := filepath.Join(binDir, "formatters", "bin")
-	resolved := resolveCommand(rule.Command[0], stagedBinDir)
-
 	runCtx, cancel := context.WithTimeout(ctx, time.Duration(c.TimeoutSeconds)*time.Second)
 	defer cancel()
 
 	args := append(append([]string{}, rule.Command[1:]...), relPath)
-	cmd := exec.CommandContext(runCtx, resolved, args...)
+	cmd := exec.CommandContext(runCtx, rule.Command[0], args...)
 	cmd.Dir = cwd
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	cmd.Stdout = io.Discard
-	cmd.Env = envWithPathPrefix(stagedBinDir)
 	cmd.WaitDelay = time.Second
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
@@ -134,23 +130,4 @@ func (c *Config) Format(ctx context.Context, cwd, relPath, binDir string) (*Rule
 		TimedOut: timedOut,
 		Err:      runErr,
 	}
-}
-
-func resolveCommand(command, stagedBinDir string) string {
-	if strings.Contains(command, "/") {
-		return command
-	}
-	return filepath.Join(stagedBinDir, command)
-}
-
-func envWithPathPrefix(stagedBinDir string) []string {
-	env := os.Environ()
-	const prefix = "PATH="
-	for i, entry := range env {
-		if value, ok := strings.CutPrefix(entry, prefix); ok {
-			env[i] = prefix + stagedBinDir + string(os.PathListSeparator) + value
-			return env
-		}
-	}
-	return append(env, prefix+stagedBinDir)
 }

@@ -20,7 +20,7 @@ func readPayload(t *testing.T, value any) string {
 
 func runRead(args []string, stdin, cwd string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := run(args, strings.NewReader(stdin), &stdout, &stderr, cwd, "")
+	code := run(args, strings.NewReader(stdin), &stdout, &stderr, cwd)
 	return code, stdout.String(), stderr.String()
 }
 

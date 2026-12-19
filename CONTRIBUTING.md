@@ -18,7 +18,7 @@ Tools share an internal library for parsing input.
 - `src/shared/*`
 - `src/<tool>/*`
 - `config/schema/tools.yaml`
-- `build-tools.sh`, deployment contract (builds each Go module with `go build` and stages the tool tree into `<dest>`)
+- `Dockerfile`, deployment contract (one build stage per Go module; exports the tool tree under `/tools`)
 - `scripts/tests/`, test suite scripts
 - `manifests/<tool>.yaml`
 

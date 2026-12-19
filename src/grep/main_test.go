@@ -24,7 +24,7 @@ func grepSeed(t *testing.T, root, rel, content string) string {
 func runGrepArgs(t *testing.T, cwd string, args []string) (int, string, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(args, strings.NewReader(""), &stdout, &stderr, cwd, "")
+	code := run(args, strings.NewReader(""), &stdout, &stderr, cwd)
 	return code, stdout.String(), stderr.String()
 }
 
