@@ -1,7 +1,7 @@
 package shared
 
 import (
-	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -9,10 +9,15 @@ import (
 	"path/filepath"
 )
 
-// WriteFileAtomic writes content to path via a unique temp file in the same directory and an atomic rename.
-// The existing file's permissions are preserved. New files are created with 0644.
+// WriteFileAtomic writes content to an absolute path via a target-derived temp file in the same
+// directory and an atomic rename. The path is not cleaned before hashing, so any absolute form is
+// accepted. The existing file's permissions are preserved. New files are created with 0644.
 // Parent directories are not created.
 func WriteFileAtomic(path string, content []byte) (err error) {
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("path must be absolute: %s", path)
+	}
+
 	mode := os.FileMode(0o644)
 	info, statErr := os.Stat(path)
 	if statErr == nil {
@@ -21,8 +26,8 @@ func WriteFileAtomic(path string, content []byte) (err error) {
 		return statErr
 	}
 
-	dir := filepath.Dir(path)
-	tmp, file, err := createTemp(dir, mode)
+	tmp := tempPath(path)
+	file, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}
@@ -42,20 +47,9 @@ func WriteFileAtomic(path string, content []byte) (err error) {
 	return os.Rename(tmp, path)
 }
 
-func createTemp(dir string, mode os.FileMode) (string, *os.File, error) {
-	for i := 0; i < 100; i++ {
-		var buf [8]byte
-		if _, err := rand.Read(buf[:]); err != nil {
-			return "", nil, err
-		}
-		name := filepath.Join(dir, ".wc-tools-"+hex.EncodeToString(buf[:]))
-		file, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
-		if err == nil {
-			return name, file, nil
-		}
-		if !errors.Is(err, os.ErrExist) {
-			return "", nil, err
-		}
-	}
-	return "", nil, fmt.Errorf("create temp file in %s: too many collisions", dir)
+func tempPath(path string) string {
+	sum := sha256.Sum256([]byte(path))
+	suffix := hex.EncodeToString(sum[:8])
+	name := filepath.Base(path) + ".wc-tools-" + suffix
+	return filepath.Join(filepath.Dir(path), name)
 }

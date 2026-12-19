@@ -83,6 +83,19 @@ func editAssertNoFile(t *testing.T, path string) {
 	}
 }
 
+func editAssertNoTempFiles(t *testing.T, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read dir %s: %v", dir, err)
+	}
+	for _, entry := range entries {
+		if strings.Contains(entry.Name(), ".wc-tools-") {
+			t.Errorf("leftover temp file %q in %s", entry.Name(), dir)
+		}
+	}
+}
+
 func editWriteExecutable(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -452,4 +465,31 @@ formatters:
 		t.Errorf("stderr = %q, want it to contain %q", stderr, "edit: formatter exfmt timed out")
 	}
 	editAssertContent(t, target, "alpha BETA gamma\n")
+}
+
+func TestEditAcceptsUncleanAbsolutePath(t *testing.T) {
+	oldMask := syscall.Umask(0o022)
+	defer syscall.Umask(oldMask)
+
+	editFormattersConfig(t, editEmptyFormattersConfig)
+	cwd := t.TempDir()
+	binDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cwd, "ex-dir"), 0o755); err != nil {
+		t.Fatalf("mkdir ex-dir: %v", err)
+	}
+	target := filepath.Join(cwd, "ex-file.txt")
+	editSeedFile(t, target, "alpha beta\n", 0o600)
+	uncleanTarget := cwd + "/ex-dir/../././ex-file.txt"
+
+	code, _, stderr := runEdit([]string{editJSONPayload(t, map[string]any{
+		"file":      uncleanTarget,
+		"oldString": "beta",
+		"newString": "BETA",
+	})}, cwd, binDir)
+	if code != 0 {
+		t.Fatalf("unclean absolute path exit = %d, want 0 (stderr = %q)", code, stderr)
+	}
+	editAssertContent(t, target, "alpha BETA\n")
+	editAssertMode(t, target, 0o600)
+	editAssertNoTempFiles(t, cwd)
 }

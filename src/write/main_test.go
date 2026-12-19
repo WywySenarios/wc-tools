@@ -87,7 +87,7 @@ func assertNoTempFiles(t *testing.T, dir string) {
 		t.Fatalf("read dir %s: %v", dir, err)
 	}
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".wc-tools-") {
+		if strings.Contains(entry.Name(), ".wc-tools-") {
 			t.Errorf("leftover temp file %q in %s", entry.Name(), dir)
 		}
 	}
@@ -450,4 +450,27 @@ func TestWriteAcceptsUncheckedPaths(t *testing.T) {
 		t.Fatalf("parent-escaping path exit = %d, want 0 (stderr = %q)", code, stderr)
 	}
 	assertFileContent(t, filepath.Join(base, "project", "outside.txt"), "outside-raw")
+}
+
+func TestWriteAcceptsUncleanAbsolutePath(t *testing.T) {
+	oldMask := syscall.Umask(0o022)
+	defer syscall.Umask(oldMask)
+
+	writeFormattersConfig(t, emptyFormattersConfig)
+	cwd := t.TempDir()
+	binDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cwd, "ex-dir"), 0o755); err != nil {
+		t.Fatalf("mkdir ex-dir: %v", err)
+	}
+	target := cwd + "/ex-dir/../././ex-file.txt"
+
+	code, _, stderr := runWrite([]string{jsonPayload(t, map[string]any{
+		"file":    target,
+		"content": "ex-unclean",
+	})}, cwd, binDir)
+	if code != 0 {
+		t.Fatalf("unclean absolute path exit = %d, want 0 (stderr = %q)", code, stderr)
+	}
+	assertFileContent(t, filepath.Join(cwd, "ex-file.txt"), "ex-unclean")
+	assertNoTempFiles(t, cwd)
 }
