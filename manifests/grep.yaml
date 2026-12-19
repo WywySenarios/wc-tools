@@ -1,0 +1,24 @@
+name: grep
+path: /home/wc/tools/grep
+description: Search workspace files with a Go (RE2) regular expression, skipping gitignored paths and binary files.
+argv_schema:
+  type: object
+  properties:
+    pattern:
+      type: string
+      description: Go (RE2) regular expression to match.
+    path:
+      type: string
+      description: File or directory to search, relative to the project root (default ".").
+    glob:
+      type: string
+      description: Optional basename glob filter using path.Match (for example "*.go").
+    max_results:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      default: 100
+      description: Maximum number of matching lines to print.
+  required:
+    - pattern
+  additionalProperties: false
