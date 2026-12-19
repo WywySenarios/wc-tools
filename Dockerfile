@@ -20,6 +20,13 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     cd src/edit && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/tools/edit .
 
+FROM base AS tool-glob
+COPY src/glob ./src/glob
+COPY manifests/glob.yaml /out/tools/manifests/
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    cd src/glob && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/tools/glob .
+
 FROM base AS tool-grep
 COPY src/grep ./src/grep
 COPY manifests/grep.yaml /out/tools/manifests/
@@ -51,6 +58,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM scratch AS tools
 COPY --from=tool-bash /out/tools /tools
 COPY --from=tool-edit /out/tools /tools
+COPY --from=tool-glob /out/tools /tools
 COPY --from=tool-grep /out/tools /tools
 COPY --from=tool-read /out/tools /tools
 COPY --from=tool-skill /out/tools /tools

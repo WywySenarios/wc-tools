@@ -15,6 +15,7 @@ import (
 
 	"github.com/WywySenarios/wc-tools/shared"
 	"github.com/WywySenarios/wc-tools/shared/cli"
+	"github.com/WywySenarios/wc-tools/shared/gitignore"
 )
 
 const (
@@ -112,8 +113,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, cwd string) i
 }
 
 // initialChain loads .git/info/exclude and the .gitignore files from cwd down to root, including root's own .gitignore.
-func (s *search) initialChain(root string) []ruleSet {
-	chain := make([]ruleSet, 0, 2)
+func (s *search) initialChain(root string) []gitignore.RuleSet {
+	chain := make([]gitignore.RuleSet, 0, 2)
 	rel, err := filepath.Rel(s.cwd, root)
 	underCwd := err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 	if !underCwd {
@@ -136,8 +137,8 @@ func (s *search) initialChain(root string) []ruleSet {
 	return chain
 }
 
-func (s *search) appendRuleSet(chain *[]ruleSet, dir, name string) {
-	set, ok, err := loadRuleSet(dir, name)
+func (s *search) appendRuleSet(chain *[]gitignore.RuleSet, dir, name string) {
+	set, ok, err := gitignore.LoadRuleSet(dir, name)
 	if err != nil {
 		fmt.Fprintf(s.stderr, "%s: skipping %s: %v\n", toolName, filepath.Join(dir, name), err)
 		return
@@ -147,7 +148,7 @@ func (s *search) appendRuleSet(chain *[]ruleSet, dir, name string) {
 	}
 }
 
-func (s *search) walk(dir string, chain []ruleSet) {
+func (s *search) walk(dir string, chain []gitignore.RuleSet) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		fmt.Fprintf(s.stderr, "%s: skipping %s: %v\n", toolName, dir, err)
@@ -171,15 +172,15 @@ func (s *search) walk(dir string, chain []ruleSet) {
 		if !isDir && !info.Mode().IsRegular() {
 			continue
 		}
-		if ignored(chain, entryPath, isDir) {
+		if gitignore.Ignored(chain, entryPath, isDir) {
 			continue
 		}
 		if isDir {
 			childChain := chain
-			if set, ok, err := loadRuleSet(entryPath, ".gitignore"); err != nil {
+			if set, ok, err := gitignore.LoadRuleSet(entryPath, ".gitignore"); err != nil {
 				fmt.Fprintf(s.stderr, "%s: skipping %s: %v\n", toolName, filepath.Join(entryPath, ".gitignore"), err)
 			} else if ok {
-				childChain = append(append([]ruleSet(nil), chain...), set)
+				childChain = append(append([]gitignore.RuleSet(nil), chain...), set)
 			}
 			s.walk(entryPath, childChain)
 			continue
